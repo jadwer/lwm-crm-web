@@ -3,40 +3,72 @@ import Link from "next/link";
 import SelectCategories from "@/app/(crm)/ui/dropdownItems/selectCategories";
 import SelectBrands from "@/app/(crm)/ui/dropdownItems/selectBrands";
 import SelectUnits from "@/app/(crm)/ui/dropdownItems/selectUnits";
-import { Dispatch, MouseEvent, SetStateAction, useState } from "react";
+import { Dispatch, MouseEvent, SetStateAction, useEffect, useState } from "react";
 import Image from "next/image";
 import { useProducts } from "@/hooks/products";
 import { Product } from "@/lib/interfaces";
 import { useRouter } from "next/navigation";
 
 const EditProductTemplate = (props: { producto: Product }) => {
-  const producto = props.producto == null ? ({} as Product) : props.producto;
+  const producto = props.producto || ({} as Product);
   const { setProduct } = useProducts();
   const [selectedImage, setSelectedImage] = useState<string>();
-  const [nombre, setNombre] = useState<string>(producto.name);
-  const [sku, setSku] = useState<string>(producto.sku);
-  const [cost, setCost] = useState<string>(
-    producto.cost ? producto.cost.toString() : ""
-  );
-  const [price, setPrice] = useState<string>(
-    producto.price ? producto.price.toString() : ""
-  );
-  const [descripcion, setDescripcion] = useState<string>(
-    producto.description ? producto.description : ""
-  );
-  const [descripcionTecnica, setDescripcionTecnica] = useState<string>(
-    producto.full_description ? producto.full_description : ""
-  );
-  const [categoria, setCategoria] = useState<number>(producto.category_id.id);
-  const [marca, setMarca] = useState<number>(producto.brand_id.id);
-  const [unidad, setUnidad] = useState<number>(producto.unit_id.id);
+  const [nombre, setNombre] = useState<string>(producto?.name || "");
+  const [sku, setSku] = useState<string>(producto?.sku || "");
+  const [cost, setCost] = useState<string>(producto?.cost?.toString() || "");
+  const [price, setPrice] = useState<string>(producto?.price?.toString() || "");
+  const [descripcion, setDescripcion] = useState<string>(producto?.description || "");
+  const [descripcionTecnica, setDescripcionTecnica] = useState<string>(producto?.full_description || "");
+  const [categoria, setCategoria] = useState<number>(producto.category_id?.id || 0);
+  const [marca, setMarca] = useState<number>(producto.brand_id?.id || 0);
+  const [unidad, setUnidad] = useState<number>(producto.unit_id?.id || 0);
   const [image_path, setImage_path] = useState<File>();
   const [datasheet, setDatasheet] = useState<File>();
   const [errors, setErrors] = useState<any[]>([]);
   const [status, setStatus] = useState<string>();
   const router = useRouter();
   const [isFocused, setIsFocused] = useState<boolean>(false);
-  const [iva, setIva] = useState<string>(producto.iva);
+  const [iva, setIva] = useState<string>(producto?.iva || "0");
+
+  useEffect(() => {
+    if (producto?.cost) {
+      setCost(formatDecimal(producto.cost.toString()));
+    }
+    if (producto?.price) {
+      setPrice(formatDecimal(producto.price.toString()));
+    }
+  }, [producto]);
+
+  const formatDecimal = (value: string): string => {
+    if (!value || value === "") return "";
+    
+    // Eliminar caracteres no numéricos excepto punto
+    const cleanValue = value.replace(/[^0-9.]/g, '');
+    
+    // Si no tiene punto, agregar .00
+    if (!cleanValue.includes('.')) {
+      return cleanValue + '.00';
+    }
+    
+    const parts = cleanValue.split('.');
+    const integer = parts[0];
+    let decimal = parts[1] || '';
+    
+    // Si no hay decimales o está vacío, agregar 00
+    if (decimal === '') {
+      decimal = '00';
+    }
+    // Si solo tiene un decimal, agregar 0
+    else if (decimal.length === 1) {
+      decimal = decimal + '0';
+    }
+    // Si tiene más de 2 decimales, truncar
+    else if (decimal.length > 2) {
+      decimal = decimal.substring(0, 2);
+    }
+    
+    return integer + '.' + decimal;
+  };
 
   const submitNewProduct = async (event: { preventDefault: () => void }) => {
     event.preventDefault();
@@ -218,11 +250,15 @@ const EditProductTemplate = (props: { producto: Product }) => {
                   placeholder="Costo"
                   value={cost}
                   onChange={(e) => {
-                    setCost(e.target.value);
+                    const value = e.target.value;
+                    // Solo permitir números y un punto
+                    if (/^\d*\.?\d{0,2}$/.test(value)) {
+                      setCost(value);
+                    }
                   }}
-                  onBlur={() =>
-                    handleDecimalValidation(true, cost, setCost)
-                  }></input>
+                  onBlur={(e) => {
+                    setCost(formatDecimal(e.target.value));
+                  }}></input>
               </div>
               <div className="col-6">
                 <label className="form-label">
@@ -236,9 +272,9 @@ const EditProductTemplate = (props: { producto: Product }) => {
                     onChange={(e) => {
                       setPrice(e.target.value);
                     }}
-                    onBlur={() =>
-                      handleDecimalValidation(true, price, setPrice)
-                    }></input>
+                    onBlur={(e) => {
+                      setPrice(formatDecimal(e.target.value));
+                    }}></input>
                 </label>
               </div>
 

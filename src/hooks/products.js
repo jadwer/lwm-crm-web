@@ -5,14 +5,24 @@ export const useProducts = () => {
   const csrf = () => axios.get("/sanctum/csrf-cookie");
 
   const getProduct = async ({ id, setProducto }) => {
-    //    await csrf();
+    try {
+      console.log("🔍 Hook getProduct - Fetching ID:", id);
 
-    axios
-      .get(`/api/products/${id}`)
-      .then((res) => setProducto(res.data))
-      .catch((error) => {
-        if (error.response.status !== 409) throw error;
-      });
+      // Limpia el estado anterior primero
+      setProducto(null);
+
+      const response = await axios.get(`/api/products/${id}`);
+      console.log("🔍 Hook getProduct - Response:", response.data);
+
+      setProducto(response.data);
+      return response.data;
+    } catch (error) {
+      console.error("❌ Hook getProduct - Error:", error);
+      setProducto(null);
+
+      // Propaga el error para que el componente lo maneje
+      throw error;
+    }
   };
 
   const getAllProducts = async ({ setProductos }) => {
