@@ -3,15 +3,15 @@ import Link from "next/link";
 import SelectCategories from "@/app/(crm)/ui/dropdownItems/selectCategories";
 import SelectBrands from "../../ui/dropdownItems/selectBrands";
 import SelectUnits from "../../ui/dropdownItems/selectUnits";
-import { Dispatch, MouseEvent, SetStateAction, useState } from "react";
+import { Dispatch, MouseEvent, SetStateAction, useState, useEffect } from "react";
 import Image from "next/image";
 import { useProducts } from "@/hooks/products";
 import { Product } from "@/lib/interfaces";
 import { useRouter } from "next/navigation";
 
 const AddProductTemplate = (props: { producto: Product }) => {
-  const producto = props.producto == null ? ({} as Product) : props.producto;
-  console.log("Producto: " + producto.name);
+  const producto = props.producto || ({} as Product);
+  console.log("Producto: " + (producto?.name || "nuevo producto"));
   const { setProduct } = useProducts();
   const [selectedImage, setSelectedImage] = useState<string>();
   const [nombre, setNombre] = useState<string>("");
@@ -20,16 +20,47 @@ const AddProductTemplate = (props: { producto: Product }) => {
   const [price, setPrice] = useState<string>("");
   const [descripcion, setDescripcion] = useState<string>("");
   const [descripcionTecnica, setDescripcionTecnica] = useState<string>("");
-  const [categoria, setCategoria] = useState<number>();
-  const [marca, setMarca] = useState<number>();
-  const [unidad, setUnidad] = useState<number>();
+  const [categoria, setCategoria] = useState<number>(0);
+  const [marca, setMarca] = useState<number>(0);
+  const [unidad, setUnidad] = useState<number>(0);
   const [image_path, setImage_path] = useState<File>();
   const [datasheet, setDatasheet] = useState<File>();
   const [errors, setErrors] = useState<any[]>([]);
   const [status, setStatus] = useState<string>();
   const router = useRouter();
-  const [isFocused, setIsFocused] = useState<boolean>(false);
-  const [iva, setIva] = useState<String>("0");
+  const [iva, setIva] = useState<string>("0");
+
+  // ✅ Función para formatear decimales automáticamente
+  const formatDecimal = (value: string): string => {
+    if (!value || value === "") return "";
+    
+    // Eliminar caracteres no numéricos excepto punto
+    const cleanValue = value.replace(/[^0-9.]/g, '');
+    
+    // Si no tiene punto, agregar .00
+    if (!cleanValue.includes('.')) {
+      return cleanValue + '.00';
+    }
+    
+    const parts = cleanValue.split('.');
+    const integer = parts[0];
+    let decimal = parts[1] || '';
+    
+    // Si no hay decimales o está vacío, agregar 00
+    if (decimal === '') {
+      decimal = '00';
+    }
+    // Si solo tiene un decimal, agregar 0
+    else if (decimal.length === 1) {
+      decimal = decimal + '0';
+    }
+    // Si tiene más de 2 decimales, truncar
+    else if (decimal.length > 2) {
+      decimal = decimal.substring(0, 2);
+    }
+    
+    return integer + '.' + decimal;
+  };
 
   const submitNewProduct = async (event: { preventDefault: () => void }) => {
     event.preventDefault();
@@ -55,38 +86,15 @@ const AddProductTemplate = (props: { producto: Product }) => {
     await setProduct({ setErrors, setStatus }, dataForm);
     console.log(dataForm);
     setTimeout(() => {
-      router.push("/dashboard/products");
-    }, 5000);
+      // Usar window.location en lugar de router.push para evitar problemas RSC
+      window.location.href = "/dashboard/products";
+    }, 2000);
   };
 
   const handleSkuValidation = (value: SetStateAction<string>) => {
     value = value.toString().replace(" ", "-");
     setSku(value);
     console.log(sku);
-  };
-
-  const handleDecimalValidation = (
-    isBlured: boolean,
-    number: string,
-    stateSetter: Dispatch<SetStateAction<string>>
-  ) => {
-    let newNumber = number;
-    const validatedDecimals = number.split(".");
-    if (validatedDecimals[0] !== "" && validatedDecimals[1] === undefined) {
-      validatedDecimals[1] = "00";
-      newNumber = validatedDecimals[0] + "." + validatedDecimals[1];
-    }
-    if (validatedDecimals[0] !== "" && validatedDecimals[1].length === 1) {
-      validatedDecimals[1] = validatedDecimals[1] + "0";
-      newNumber = validatedDecimals[0] + "." + validatedDecimals[1];
-    }
-    if (validatedDecimals[0] !== "" && validatedDecimals[1].length >= 3) {
-      validatedDecimals[1] = validatedDecimals[1].substring(0, 2);
-      newNumber = validatedDecimals[0] + "." + validatedDecimals[1];
-    }
-
-    stateSetter(newNumber);
-    setIsFocused(false);
   };
 
   const handleSubmit = (
@@ -206,11 +214,15 @@ const AddProductTemplate = (props: { producto: Product }) => {
                   placeholder="Ej: 500.50"
                   value={cost}
                   onChange={(e) => {
-                    setCost(e.target.value);
+                    const value = e.target.value;
+                    // Solo permitir números y un punto
+                    if (/^\d*\.?\d{0,2}$/.test(value)) {
+                      setCost(value);
+                    }
                   }}
-                  onBlur={() =>
-                    handleDecimalValidation(true, cost, setCost)
-                  }></input>
+                  onBlur={(e) => {
+                    setCost(formatDecimal(e.target.value));
+                  }}></input>
               </div>
               <div className="col-6">
                 <label className="form-label">
@@ -222,11 +234,15 @@ const AddProductTemplate = (props: { producto: Product }) => {
                     placeholder="Ej: 1200.00"
                     value={price}
                     onChange={(e) => {
-                      setPrice(e.target.value);
+                      const value = e.target.value;
+                      // Solo permitir números y un punto
+                      if (/^\d*\.?\d{0,2}$/.test(value)) {
+                        setPrice(value);
+                      }
                     }}
-                    onBlur={() =>
-                      handleDecimalValidation(true, price, setPrice)
-                    }></input>
+                    onBlur={(e) => {
+                      setPrice(formatDecimal(e.target.value));
+                    }}></input>
                 </label>
               </div>
 
@@ -247,7 +263,7 @@ const AddProductTemplate = (props: { producto: Product }) => {
                 <label className="form-label">Datasheet:&nbsp;</label>
                 <input
                   type="file"
-                  id="fileInput"
+                  id="datasheetInput"
                   accept="application/pdf"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
